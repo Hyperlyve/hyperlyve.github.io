@@ -1,0 +1,250 @@
+{
+ "generated": "2026-12-13",
+ "systems": {
+  "cubic": {
+   "label": "Cubic",
+   "equation": "x\u2081\u2032 = \u2212x\u2081\u00b3,  x\u2082\u2032 = \u2212x\u2082\u00b3",
+   "about": "A decoupled cubic decay. Every trajectory converges to the origin, but slowly near it (the linearization is zero).",
+   "hole": 0.01
+  },
+  "akp": {
+   "label": "AKP",
+   "equation": "x\u2081\u2032 = \u2212x\u2081 + x\u2081x\u2082,  x\u2082\u2032 = \u2212x\u2082",
+   "about": "Ahmadi\u2013Krstic\u2013Parrilo (2011): globally asymptotically stable, yet provably has no polynomial Lyapunov function.",
+   "hole": 1e-06
+  },
+  "ip_nn": {
+   "label": "IP \u00b7 NN control",
+   "equation": "\u03b8\u2032 = \u03c9,  \u03c9\u2032 = (mgl sin \u03b8 \u2212 \u03b2\u03c9 + u)/(ml\u00b2),  u = NN(\u03b8, \u03c9)",
+   "about": "Inverted pendulum (\u03b8 from upright) closed with a 2-6-6-1 tanh network trained to imitate feedback linearization.",
+   "hole": 1e-06,
+   "pendulum": {
+    "m": 5.0,
+    "l": 5.0,
+    "beta": 1.0,
+    "g": 9.81
+   },
+   "controller": [
+    {
+     "W": [
+      [
+       0.2558363378047943,
+       0.043715737760066986
+      ],
+      [
+       -0.04929603263735771,
+       0.2836473882198334
+      ],
+      [
+       -0.18009312450885773,
+       -0.08259710669517517
+      ],
+      [
+       -0.5559223294258118,
+       0.02765132673084736
+      ],
+      [
+       0.035076722502708435,
+       -0.26441094279289246
+      ],
+      [
+       0.4305674433708191,
+       -0.056002598255872726
+      ]
+     ],
+     "b": [
+      0.36621373891830444,
+      0.7692298889160156,
+      0.3177149295806885,
+      -0.12952442467212677,
+      0.6878040432929993,
+      -0.13799239695072174
+     ]
+    },
+    {
+     "W": [
+      [
+       -0.46361884474754333,
+       -0.3901548683643341,
+       -0.015463621355593204,
+       0.08604742586612701,
+       0.4871844947338104,
+       -0.10286562144756317
+      ],
+      [
+       -0.04046334698796272,
+       0.10500552505254745,
+       -0.10343869030475616,
+       -0.29675304889678955,
+       -0.5037373304367065,
+       -0.0685543343424797
+      ],
+      [
+       0.11260838061571121,
+       -0.5110886096954346,
+       0.29025113582611084,
+       0.0743023231625557,
+       0.3966210186481476,
+       0.0024960804730653763
+      ],
+      [
+       0.2930041253566742,
+       0.5744368433952332,
+       0.03098534233868122,
+       -0.23969106376171112,
+       -0.1597350388765335,
+       0.1650095283985138
+      ],
+      [
+       0.1201217770576477,
+       0.3254060447216034,
+       -0.06400962173938751,
+       -0.4087701439857483,
+       -0.0007549889269284904,
+       0.09062609076499939
+      ],
+      [
+       0.3113926947116852,
+       -0.08705492317676544,
+       -0.4439656138420105,
+       -0.1016170084476471,
+       -0.8314645886421204,
+       0.5397033095359802
+      ]
+     ],
+     "b": [
+      -0.10514675825834274,
+      0.26115503907203674,
+      -0.0038183419965207577,
+      0.1822880655527115,
+      0.12106125056743622,
+      -0.2451283484697342
+     ]
+    },
+    {
+     "W": [
+      [
+       1458.265869140625,
+       -374.2100524902344,
+       426.85040283203125,
+       -1014.0857543945312,
+       -243.67259216308594,
+       -1001.7801513671875
+      ]
+     ],
+     "b": [
+      243.25283813476562
+     ]
+    }
+   ]
+  },
+  "ip_lqr": {
+   "label": "IP \u00b7 LQR",
+   "equation": "\u03b8\u2032 = \u03c9,  \u03c9\u2032 = (mgl sin \u03b8 \u2212 \u03b2\u03c9 + u)/(ml\u00b2),  u = \u2212K\u00b7(\u03b8, \u03c9)",
+   "about": "Same pendulum closed with an LQR gain from its linearization. Gravity is not cancelled, so the loop differs from the NN one enough that the NN loop's certificate fails here.",
+   "hole": 1e-06,
+   "pendulum": {
+    "m": 5.0,
+    "l": 5.0,
+    "beta": 1.0,
+    "g": 9.81
+   },
+   "K": [
+    802.15893555,
+    511.87496906
+   ]
+  }
+ },
+ "vkinds": {
+  "quad": "CPA quadratic",
+  "badquad": "CPA bad quadratic",
+  "cegis": "CEGIS iteration",
+  "valid": "Valid",
+  "nnvalid": "NN-loop valid V"
+ },
+ "scenes": {
+  "cubic__quad": {
+   "verdict": "VERIFIED",
+   "n_cells": 16,
+   "n_violations": 0
+  },
+  "cubic__badquad": {
+   "verdict": "INVALID",
+   "n_cells": 16,
+   "n_violations": 8
+  },
+  "akp__quad": {
+   "verdict": "INVALID",
+   "n_cells": 16,
+   "n_violations": 8
+  },
+  "akp__badquad": {
+   "verdict": "INVALID",
+   "n_cells": 16,
+   "n_violations": 13
+  },
+  "ip_nn__quad": {
+   "verdict": "INVALID",
+   "n_cells": 16,
+   "n_violations": 4
+  },
+  "ip_nn__badquad": {
+   "verdict": "INVALID",
+   "n_cells": 16,
+   "n_violations": 9
+  },
+  "ip_lqr__quad": {
+   "verdict": "INVALID",
+   "n_cells": 16,
+   "n_violations": 4
+  },
+  "ip_lqr__badquad": {
+   "verdict": "INVALID",
+   "n_cells": 16,
+   "n_violations": 9
+  },
+  "cubic__cegis": {
+   "verdict": "INVALID",
+   "n_cells": 83,
+   "n_violations": 23
+  },
+  "akp__cegis": {
+   "verdict": "INVALID",
+   "n_cells": 56,
+   "n_violations": 5
+  },
+  "akp__valid": {
+   "verdict": "VERIFIED",
+   "n_cells": 60,
+   "n_violations": 0
+  },
+  "ip_nn__cegis": {
+   "verdict": "INVALID",
+   "n_cells": 30,
+   "n_violations": 7
+  },
+  "ip_nn__valid": {
+   "verdict": "VERIFIED",
+   "n_cells": 45,
+   "n_violations": 0
+  },
+  "ip_lqr__cegis": {
+   "verdict": "INVALID",
+   "n_cells": 48,
+   "n_violations": 7
+  },
+  "ip_lqr__valid": {
+   "verdict": "VERIFIED",
+   "n_cells": 19,
+   "n_violations": 0
+  },
+  "ip_lqr__nnvalid": {
+   "verdict": "INVALID",
+   "n_cells": 45,
+   "n_violations": 3
+  }
+ },
+ "aliases": {
+  "cubic__valid": "cubic__quad"
+ }
+}

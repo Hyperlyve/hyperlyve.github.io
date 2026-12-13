@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Interactive explorer for Hyperlyve: exact hyperplane-arrangement verification of ReLU neural Lyapunov functions.">
+<title>Hyperlyve Explorer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 6 L16 26 L29 6' fill='none' stroke='%232a78d6' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/plotly-gl3d.min.js" defer></script>
+<script type="module" src="assets/app.js"></script>
+</head>
+<body>
+<div id="app">
+  <aside id="panel">
+    <header class="brand">
+      <h1>Hyperlyve</h1>
+      <p>Verifying ReLU neural Lyapunov functions by exact enumeration</p>
+    </header>
+
+    <section class="group" id="g-sys">
+      <h2>Dynamics</h2>
+      <div class="seg" id="sys-seg" role="radiogroup" aria-label="Dynamics"></div>
+      <p class="eq" id="sys-eq"></p>
+    </section>
+
+    <section class="group" id="g-v">
+      <h2>Candidate <i>V</i></h2>
+      <div class="seg seg-wrap" id="v-seg" role="radiogroup" aria-label="Candidate V"></div>
+    </section>
+
+    <section class="group" id="g-view">
+      <h2>View</h2>
+      <div class="seg" id="view-seg" role="radiogroup" aria-label="View">
+        <button data-v="lyap" role="radio">Lyapunov check</button>
+        <button data-v="enum" role="radio">Enumeration</button>
+      </div>
+
+      <div id="lyap-opts" class="opts">
+        <label class="toggle"><input type="checkbox" id="opt-cex" checked><span>Counterexamples</span></label>
+        <label class="toggle"><input type="checkbox" id="opt-zero" checked><span><i>V</i> = 0 plane</span></label>
+        <label class="toggle"><input type="checkbox" id="opt-traj"><span>Tap surface to drop a trajectory</span></label>
+        <button id="clear-traj" class="link" hidden>Clear trajectories</button>
+      </div>
+
+      <div id="enum-opts" class="opts" hidden>
+        <div class="seg seg-sm" id="layer-seg" role="radiogroup" aria-label="Layers shown"></div>
+        <label class="toggle"><input type="checkbox" id="opt-flat"><span>Flatten to the input plane</span></label>
+      </div>
+    </section>
+
+    <section class="group" id="result">
+      <div class="verdict" id="verdict"></div>
+      <dl class="stats" id="stats"></dl>
+      <ul class="cex-list" id="cex-list"></ul>
+      <p class="note"><span id="sys-about"></span> <span id="note"></span></p>
+    </section>
+
+    <details class="group about">
+      <summary>How to read this</summary>
+      <p>A ReLU network is affine on each region of its <b>hyperplane arrangement</b>: every neuron's
+        kink is a line in the plane, and each hidden layer cuts the regions of the previous one.
+        Hyperlyve enumerates these regions exactly, then checks the Lyapunov conditions on each one.</p>
+      <p><b>Lyapunov check.</b> Height is <i>V</i>(<i>x</i>): it must be positive away from the origin,
+        so any part of the surface below the <i>V</i> = 0 plane is a violation. Color is the decrease
+        condition d<i>V</i>/d<i>t</i> = ∇<i>V</i>·<i>f</i>: blue decreases (good), red increases (bad). Black lines are
+        the hyperplanes. Markers are the counterexamples the per-cell verifier returned; a CEGIS
+        trainer adds these to its training set and retrains.</p>
+      <p><b>Enumeration.</b> Regions are colored by their layer-1 region (hue) and, when layer 2 is
+        shown, by their layer-2 region within it (shade). Lines are colored by the layer whose neuron
+        they come from.</p>
+      <p>Everything shown was computed ahead of time by Hyperlyve's enumerator and its default
+        LiRPA per-cell verifier; trajectories are integrated in your browser.</p>
+    </details>
+  </aside>
+
+  <main id="stage">
+    <div id="plot" aria-label="3D plot of the Lyapunov candidate"></div>
+    <div id="hint" class="hint">Drag to rotate · pinch to zoom</div>
+    <div id="loading" class="loading">Loading…</div>
+  </main>
+</div>
+</body>
+</html>
