@@ -42,18 +42,12 @@ function tanhMLP(net) {
 export function makeDynamics(id, sys) {
   if (id === "cubic") return ([a, b]) => [-(a ** 3), -(b ** 3)];
   if (id === "akp") return ([a, b]) => [-a + a * b, -b];
+  if (id === "vdp") return ([a, b]) => [-b, a + (a * a - 1) * b];
+  if (id !== "ip_nn") throw new Error(`unknown system ${id}`);
   const { m, l, beta, g } = sys.pendulum;
-  let u;
-  if (id === "ip_nn") {
-    const net = tanhMLP(sys.controller);
-    const u0 = net([0, 0]);
-    u = (x) => net(x) - u0;
-  } else if (id === "ip_lqr") {
-    const [k1, k2] = sys.K;
-    u = ([a, b]) => -(k1 * a + k2 * b);
-  } else {
-    throw new Error(`unknown system ${id}`);
-  }
+  const net = tanhMLP(sys.controller);
+  const u0 = net([0, 0]);
+  const u = (x) => net(x) - u0;
   return (x) => {
     const [th, om] = x;
     return [om, (m * g * l * Math.sin(th) - beta * om + u(x)) / (m * l * l)];

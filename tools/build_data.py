@@ -33,7 +33,6 @@ sys.path.insert(0, str(HYP / "webapp"))
 import server as W  # noqa: E402
 
 import numpy as np  # noqa: E402
-import scipy.linalg as sla  # noqa: E402
 import torch  # noqa: E402
 
 from hyperlyve import api  # noqa: E402
@@ -60,19 +59,25 @@ SYSTEMS = {
         "stable, yet provably has no polynomial Lyapunov function.",
         "hole": 1e-6,
     },
-    "ip_nn": {
-        "label": "IP · NN control",
-        "equation": "θ′ = ω,  ω′ = (mgl sin θ − βω + u)/(ml²),  u = NN(θ, ω)",
-        "about": "Inverted pendulum (θ from upright) closed with a 2-6-6-1 "
-        "tanh network trained to imitate feedback linearization.",
+    "vdp": {
+        "label": "Van der Pol",
+        "equation": "x₁′ = −x₂,  x₂′ = x₁ + (x₁² − 1)x₂",
+        "about": "Reversed Van der Pol: the origin is only locally stable, "
+        "and an unstable limit cycle bounds its region of attraction. The "
+        "box [−0.8, 0.8]² lies inside it; at ±1.2 it would not, and no "
+        "certificate could exist. Even the exact quadratic x₁² + x₂² is only "
+        "semidefinite here (dV/dt = 2x₂²(x₁² − 1) vanishes on the x₂ = 0 "
+        "axis); its CPA approximation does worse, with strips where V grows.",
         "hole": 1e-6,
     },
-    "ip_lqr": {
-        "label": "IP · LQR",
-        "equation": "θ′ = ω,  ω′ = (mgl sin θ − βω + u)/(ml²),  u = −K·(θ, ω)",
-        "about": "Same pendulum closed with an LQR gain from its "
-        "linearization. Gravity is not cancelled, so the loop differs from "
-        "the NN one enough that the NN loop's certificate fails here.",
+    "ip_nn": {
+        "label": "Pendulum · NN",
+        "equation": "θ′ = ω,  ω′ = (mgl sin θ − βω + u)/(ml²),  u = NN(θ, ω)",
+        "about": "Inverted pendulum (θ from upright) closed with a 2-6-6-1 "
+        "tanh network trained to imitate feedback linearization. A "
+        "certificate belongs to one closed loop: this valid V fails (3 "
+        "decrease violations) if the same pendulum is closed with an LQR "
+        "gain instead.",
         "hole": 1e-6,
     },
 }
@@ -82,6 +87,7 @@ VKINDS = {
     "badquad": "CPA bad quadratic",
     "cegis": "CEGIS iteration",
     "valid": "Valid",
+    "valid3": "Valid · 3 layers",
 }
 
 
@@ -132,38 +138,30 @@ SCENES[("ip_nn", "valid")] = (
     T("models/cpa_lyapunov/linf_cpu/PNN_2L_8H_63w_1.pt"),
     "The paper's CEGIS-trained 2×8 ReLU certificate.",
 )
-SCENES[("ip_lqr", "cegis")] = (
+SCENES[("vdp", "cegis")] = (
     "net",
-    CKPT / "ip_lqr_2L8_iter1.pt",
-    "Iteration 1 of a CEGIS run on the LQR loop (2×8 ReLU, seed 1).",
+    CKPT / "vdp_2L8_iter2.pt",
+    "Iteration 2 of a CEGIS run (2×8 ReLU, seed 1), rejected by the verifier.",
 )
-SCENES[("ip_lqr", "valid")] = (
+SCENES[("vdp", "valid")] = (
     "net",
-    CKPT / "ip_lqr_2L8_passed.pt",
-    "CEGIS-trained 2×8 ReLU certificate for the LQR loop (seed 1).",
+    CKPT / "vdp_2L8_passed.pt",
+    "CEGIS-trained 2×8 ReLU certificate (seed 1, verified at iteration 9).",
 )
-# Cubic needs no trained certificate: the CPA quadratic already verifies.
-ALIASES = {("cubic", "valid"): ("cubic", "quad")}
-# Shown alongside a scene: the same V on the other closed loop.
-CROSS = {
-    ("ip_lqr", "nnvalid"): (
-        "net",
-        T("models/cpa_lyapunov/linf_cpu/PNN_2L_8H_63w_1.pt"),
-        "The IP-NN loop's valid certificate, checked against the LQR loop.",
+for _s, _ck, _it in [
+    ("cubic", "cubic_3L8_passed.pt", 1),
+    ("akp", "akp_3L8_passed.pt", 1),
+    ("ip_nn", "ip_nn_3L8_passed.pt", 6),
+]:
+    SCENES[(_s, "valid3")] = (
+        "net3",
+        CKPT / _ck,
+        f"CEGIS-trained 3×8 ReLU certificate (seed 1, verified at iteration {_it}).",
     )
-}
-VKINDS_EXTRA = {"nnvalid": "NN-loop valid V"}
-
-
-def lqr_gain() -> np.ndarray:
-    m = ell = 5.0
-    beta, g = 1.0, 9.81
-    inertia = m * ell * ell
-    A = np.array([[0.0, 1.0], [g / ell, -beta / inertia]])
-    B = np.array([[0.0], [1.0 / inertia]])
-    Q, R = np.diag([16.0, 4.0]), np.array([[1.0 / inertia**2]])
-    P = sla.solve_continuous_are(A, B, Q, R)
-    return (np.linalg.solve(R, B.T @ P)).reshape(-1)
+# No 3-layer Van der Pol: on its small box every trained third layer cut at
+# most one extra region (16 -> 28 -> 28 for vdp_3L8), so it shows nothing new.
+# Cubic needs no trained 2-layer certificate: the CPA quadratic already verifies.
+ALIASES = {("cubic", "valid"): ("cubic", "quad")}
 
 
 def g6(x: float) -> float:
@@ -236,9 +234,10 @@ def net_weights(net: torch.nn.Sequential) -> list[dict]:
 
 def load(system: str, varg: str, ckpt: Path | None):
     hole = SYSTEMS[system]["hole"]
-    cfg = api.load_problem_config(
-        str(PROBLEM), {"system": system, "v": varg, "hole": hole}
-    )
+    kwargs = {"system": system, "v": varg, "hole": hole}
+    if varg == "net3":
+        kwargs.update(v="net", layers=3)
+    cfg = api.load_problem_config(str(PROBLEM), kwargs)
     problem = build_problem(cfg)
     if ckpt is not None:
         api.load_checkpoint_weights(problem, str(ckpt))  # V only, never the controller
@@ -434,20 +433,10 @@ def build_scene(system: str, vkind: str, varg: str, ckpt: Path | None, note: str
 
 def system_params(system: str) -> dict:
     out = {k: v for k, v in SYSTEMS[system].items()}
-    if system in ("ip_nn", "ip_lqr"):
-        out["pendulum"] = {"m": 5.0, "l": 5.0, "beta": 1.0, "g": 9.81}
     if system == "ip_nn":
+        out["pendulum"] = {"m": 5.0, "l": 5.0, "beta": 1.0, "g": 9.81}
         problem = load("ip_nn", "quad", None)
         out["controller"] = net_weights(problem.controller.net)
-    if system == "ip_lqr":
-        K = lqr_gain()
-        from importlib import util
-
-        spec = util.spec_from_file_location("site_problems", PROBLEM)
-        mod = util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        assert np.allclose(K, mod.LQR_K, rtol=1e-8), (K, mod.LQR_K)
-        out["K"] = list(mod.LQR_K)  # the exact gain the verifier saw
     return out
 
 
@@ -456,11 +445,11 @@ def main() -> None:
     manifest = {
         "generated": time.strftime("%Y-%m-%d"),
         "systems": {s: system_params(s) for s in SYSTEMS},
-        "vkinds": {**VKINDS, **VKINDS_EXTRA},
+        "vkinds": VKINDS,
         "scenes": {},
         "aliases": {f"{a}__{b}": f"{c}__{d}" for (a, b), (c, d) in ALIASES.items()},
     }
-    jobs = {**SCENES, **CROSS}
+    jobs = SCENES
     for (system, vkind), (varg, ckpt, note) in jobs.items():
         sid = f"{system}__{vkind}"
         t0 = time.perf_counter()

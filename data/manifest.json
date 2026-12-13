@@ -13,10 +13,16 @@
    "about": "Ahmadi\u2013Krstic\u2013Parrilo (2011): globally asymptotically stable, yet provably has no polynomial Lyapunov function.",
    "hole": 1e-06
   },
+  "vdp": {
+   "label": "Van der Pol",
+   "equation": "x\u2081\u2032 = \u2212x\u2082,  x\u2082\u2032 = x\u2081 + (x\u2081\u00b2 \u2212 1)x\u2082",
+   "about": "Reversed Van der Pol: the origin is only locally stable, and an unstable limit cycle bounds its region of attraction. The box [\u22120.8, 0.8]\u00b2 lies inside it; at \u00b11.2 it would not, and no certificate could exist. Even the exact quadratic x\u2081\u00b2 + x\u2082\u00b2 is only semidefinite here (dV/dt = 2x\u2082\u00b2(x\u2081\u00b2 \u2212 1) vanishes on the x\u2082 = 0 axis); its CPA approximation does worse, with strips where V grows.",
+   "hole": 1e-06
+  },
   "ip_nn": {
-   "label": "IP \u00b7 NN control",
+   "label": "Pendulum \u00b7 NN",
    "equation": "\u03b8\u2032 = \u03c9,  \u03c9\u2032 = (mgl sin \u03b8 \u2212 \u03b2\u03c9 + u)/(ml\u00b2),  u = NN(\u03b8, \u03c9)",
-   "about": "Inverted pendulum (\u03b8 from upright) closed with a 2-6-6-1 tanh network trained to imitate feedback linearization.",
+   "about": "Inverted pendulum (\u03b8 from upright) closed with a 2-6-6-1 tanh network trained to imitate feedback linearization. A certificate belongs to one closed loop: this valid V fails (3 decrease violations) if the same pendulum is closed with an LQR gain instead.",
    "hole": 1e-06,
    "pendulum": {
     "m": 5.0,
@@ -137,22 +143,6 @@
      ]
     }
    ]
-  },
-  "ip_lqr": {
-   "label": "IP \u00b7 LQR",
-   "equation": "\u03b8\u2032 = \u03c9,  \u03c9\u2032 = (mgl sin \u03b8 \u2212 \u03b2\u03c9 + u)/(ml\u00b2),  u = \u2212K\u00b7(\u03b8, \u03c9)",
-   "about": "Same pendulum closed with an LQR gain from its linearization. Gravity is not cancelled, so the loop differs from the NN one enough that the NN loop's certificate fails here.",
-   "hole": 1e-06,
-   "pendulum": {
-    "m": 5.0,
-    "l": 5.0,
-    "beta": 1.0,
-    "g": 9.81
-   },
-   "K": [
-    802.15893555,
-    511.87496906
-   ]
   }
  },
  "vkinds": {
@@ -160,7 +150,7 @@
   "badquad": "CPA bad quadratic",
   "cegis": "CEGIS iteration",
   "valid": "Valid",
-  "nnvalid": "NN-loop valid V"
+  "valid3": "Valid \u00b7 3 layers"
  },
  "scenes": {
   "cubic__quad": {
@@ -183,22 +173,22 @@
    "n_cells": 16,
    "n_violations": 13
   },
+  "vdp__quad": {
+   "verdict": "INVALID",
+   "n_cells": 16,
+   "n_violations": 10
+  },
+  "vdp__badquad": {
+   "verdict": "INVALID",
+   "n_cells": 16,
+   "n_violations": 14
+  },
   "ip_nn__quad": {
    "verdict": "INVALID",
    "n_cells": 16,
    "n_violations": 4
   },
   "ip_nn__badquad": {
-   "verdict": "INVALID",
-   "n_cells": 16,
-   "n_violations": 9
-  },
-  "ip_lqr__quad": {
-   "verdict": "INVALID",
-   "n_cells": 16,
-   "n_violations": 4
-  },
-  "ip_lqr__badquad": {
    "verdict": "INVALID",
    "n_cells": 16,
    "n_violations": 9
@@ -228,20 +218,30 @@
    "n_cells": 45,
    "n_violations": 0
   },
-  "ip_lqr__cegis": {
+  "vdp__cegis": {
    "verdict": "INVALID",
-   "n_cells": 48,
+   "n_cells": 18,
    "n_violations": 7
   },
-  "ip_lqr__valid": {
+  "vdp__valid": {
    "verdict": "VERIFIED",
-   "n_cells": 19,
+   "n_cells": 28,
    "n_violations": 0
   },
-  "ip_lqr__nnvalid": {
-   "verdict": "INVALID",
-   "n_cells": 45,
-   "n_violations": 3
+  "cubic__valid3": {
+   "verdict": "VERIFIED",
+   "n_cells": 160,
+   "n_violations": 0
+  },
+  "akp__valid3": {
+   "verdict": "VERIFIED",
+   "n_cells": 156,
+   "n_violations": 0
+  },
+  "ip_nn__valid3": {
+   "verdict": "VERIFIED",
+   "n_cells": 85,
+   "n_violations": 0
   }
  },
  "aliases": {

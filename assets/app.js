@@ -12,7 +12,7 @@ const S = {
   system: "akp",
   vkind: "valid",
   view: "lyap",
-  layers: 2,
+  layers: 3,
   flat: false,
   scene: null,
   sceneId: null,
@@ -22,7 +22,7 @@ const S = {
   anim: null,
 };
 
-const V_ORDER = ["quad", "badquad", "cegis", "valid"];
+const V_ORDER = ["quad", "badquad", "cegis", "valid", "valid3"];
 const CEX_KIND = {
   decrease: { label: "dV/dt ≥ 0 (decrease fails)", symbol: "diamond" },
   positive: { label: "V ≤ 0 (positivity fails)", symbol: "square" },
@@ -90,9 +90,7 @@ async function loadScene(id) {
 }
 
 function vkindsFor(system) {
-  const out = V_ORDER.slice();
-  if (S.manifest.scenes[`${system}__nnvalid`]) out.push("nnvalid");
-  return out;
+  return V_ORDER.filter((vk) => S.manifest.scenes[sceneId(system, vk)]);
 }
 
 /* ── Controls ─────────────────────────────────────────────────────────── */
@@ -218,7 +216,7 @@ function renderInfo(scene) {
 
   let note = scene.note;
   if (S.manifest.aliases[`${S.system}__${S.vkind}`])
-    note = "For the cubic system the CPA quadratic already verifies, so it is the valid certificate. " + note;
+    note = "For the cubic system the CPA quadratic already verifies, so it is the valid 2-layer certificate. " + note;
   $("sys-about").textContent = sys.about;
   $("note").textContent = note;
 }
@@ -280,7 +278,7 @@ function lieMesh(scene, f, t) {
     customdata: raw,
     hovertemplate: "V = %{z:.4g}<br>dV/dt = %{customdata:.4g}<extra></extra>",
     flatshading: false,
-    lighting: { ambient: 0.85, diffuse: 0.3, specular: 0.02, roughness: 1, fresnel: 0 },
+    lighting: { ambient: 1, diffuse: 0, specular: 0, roughness: 1, fresnel: 0 },
     colorbar: {
       title: { text: "dV/dt = ∇V·f", side: "right", font: { size: 12, color: t.ink2 } },
       tickvals: ticks,
@@ -302,18 +300,17 @@ function enumMesh(scene, t, flat) {
   const x = [], y = [], z = [], I = [], J = [], K = [], fc = [], text = [];
   const L = scene.neurons.length;
   const deep = S.layers >= 2 && L >= 2;
-  const shades = [0.0, 0.42, -0.22, 0.24, 0.6, -0.1];
+  // Lighten only (toward white), so regions stay bright in both themes.
+  const shades = [0.0, 0.4, 0.65];
+  const depth = Math.min(S.layers, L);
   for (const cell of scene.cells) {
     const hue = t.regions[cell.col[0] % t.regions.length];
-    let color = mixHex(hue, t.dark ? "#1a1a19" : "#ffffff", t.dark ? 0.25 : 0.2);
-    if (deep) {
-      const sh = shades[cell.col[1] % shades.length];
-      color = sh >= 0 ? mixHex(color, t.dark ? "#1a1a19" : "#ffffff", sh) : mixHex(color, "#000000", -sh);
-    }
+    let color = mixHex(hue, "#ffffff", 0.1);
+    if (deep) color = mixHex(color, "#ffffff", shades[cell.col[depth - 1] % shades.length]);
     const base = x.length;
     cell.verts.forEach((p, k) => {
       x.push(p[0]); y.push(p[1]); z.push(flat ? 0 : cell.v[k]);
-      text.push(`layer-1 region ${cell.ids[0] + 1}` + (L > 1 ? `<br>layer-2 region ${cell.ids[1] + 1}` : ""));
+      text.push(cell.ids.map((id, d) => `layer-${d + 1} region ${id + 1}`).join("<br>"));
     });
     for (let k = 1; k < cell.verts.length - 1; k++) {
       I.push(base); J.push(base + k); K.push(base + k + 1); fc.push(color);
@@ -323,7 +320,7 @@ function enumMesh(scene, t, flat) {
     type: "mesh3d", x, y, z, i: I, j: J, k: K, facecolor: fc, text,
     hovertemplate: "%{text}<extra></extra>",
     flatshading: true,
-    lighting: { ambient: 0.9, diffuse: 0.25, specular: 0, roughness: 1, fresnel: 0 },
+    lighting: { ambient: 1, diffuse: 0, specular: 0, roughness: 1, fresnel: 0 },
     name: "regions", showlegend: false,
   };
 }
@@ -349,7 +346,7 @@ function zeroPlane(scene, t) {
     i: [0, 0], j: [1, 2], k: [2, 3],
     color: t.zero, opacity: t.dark ? 0.35 : 0.28,
     hoverinfo: "skip", name: "V = 0", showlegend: false,
-    lighting: { ambient: 1, diffuse: 0, specular: 0 },
+    lighting: { ambient: 1, diffuse: 0, specular: 0, roughness: 1, fresnel: 0 },
   };
 }
 

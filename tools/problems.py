@@ -1,24 +1,24 @@
 """Hyperlyve problem file for every (system, V) pair the static site shows.
 
-    make_config(system="cubic"|"akp"|"ip_nn"|"ip_lqr", v="quad"|"badquad"|"net")
+    make_config(system="cubic"|"akp"|"vdp"|"ip_nn", v="quad"|"badquad"|"net",
+                layers=2, hidden=8)
 
 ``v="quad"`` / ``v="badquad"`` build the analytic CPA quadratic network
 (the axis-aligned ReLU grid of hyperlyve's ``examples/quad_cube.py``, scaled
 per axis to the domain) and its deliberately corrupted variant
 (``figures/bad_quad.py``: one output weight sign-flipped and tripled, its
-threshold shifted).  ``v="net"`` builds a plain random 2x8 ReLU net for a
+threshold shifted).  ``v="net"`` builds a plain random ``layers`` x ``hidden`` ReLU net for a
 trained checkpoint to be loaded into.
 
-The inverted pendulum (state (theta, theta_dot), theta from upright) comes in
-two closed loops with identical plant parameters:
+``vdp`` is the reversed Van der Pol oscillator on [-bound, bound]^2
+(default 0.8).  Its origin is only locally stable, so the box must lie inside
+the region of attraction: at bound = 1.2 it does not and no certificate
+exists.
 
-* ``ip_nn``: the paper's feedback-linearizing tanh-NN controller
-  (26TNNLS ``systems/inverted_pendulum_nn_dynamics.py``; pass its weights,
-  ``systems/inverted_pendulum_nn_controller.pt``, with ``--controller``).
-* ``ip_lqr``: u = -K x with K the LQR gain of the linearization at the origin
-  (Q = diag(16, 4), R = 1/(m l^2)^2, closed-loop poles about -2.05 +- 0.50j,
-  comparable to the NN loop's -2, -2).  Gravity is *not* cancelled, so the
-  closed loop stays nonlinear.
+``ip_nn`` is the inverted pendulum (state (theta, omega), theta from upright)
+closed with the paper's feedback-linearizing tanh-NN controller (26TNNLS
+``systems/inverted_pendulum_nn_dynamics.py``; pass its weights,
+``systems/inverted_pendulum_nn_controller.pt``, with ``--controller``).
 """
 
 import math
@@ -29,10 +29,6 @@ from torch import nn
 from hyperlyve.lyapunov import ProblemConfig
 
 M, LENGTH, BETA, GRAVITY = 5.0, 5.0, 1.0, 9.81
-# LQR gain for A = [[0, 1], [g/l, -beta/(m l^2)]], B = [[0], [1/(m l^2)]],
-# Q = diag(16, 4), R = 1/(m l^2)^2 (see tools/build_data.py:lqr_gain, which
-# recomputes and asserts it).
-LQR_K = (802.15893555, 511.87496906)
 
 
 class Cubic(nn.Module):
@@ -40,6 +36,15 @@ class Cubic(nn.Module):
 
     def forward(self, x):
         return -(x**3)
+
+
+class ReversedVanDerPol(nn.Module):
+    """dx1 = -x2, dx2 = x1 + (x1^2 - 1) x2: locally stable origin whose
+    region of attraction is bounded by an unstable limit cycle."""
+
+    def forward(self, x):
+        x0, x1 = x[:, 0], x[:, 1]
+        return torch.stack([-x1, x0 + (x0**2 - 1.0) * x1], dim=1)
 
 
 class AKP(nn.Module):
@@ -86,17 +91,6 @@ class ControlNet(nn.Module):
         return self.net(x) - self.net(torch.zeros_like(x))
 
 
-class LinearController(nn.Module):
-    """u = -K x (smooth, so the closed loop stays C1)."""
-
-    def __init__(self, k):
-        super().__init__()
-        self.register_buffer("k", torch.tensor([k], dtype=torch.float64))
-
-    def forward(self, x):
-        return -(x @ self.k.T)
-
-
 class QuadraticGrid(nn.Sequential):
     """CPA approximation of sum_d (x_d / L_d)^2 * L_max^2 on a per-axis grid.
 
@@ -140,24 +134,31 @@ def corrupt(net: QuadraticGrid, half_widths) -> QuadraticGrid:
     return net
 
 
-def _system(system: str):
+def _system(system: str, bound: float = 0.8):
     """(domain [[lo, hi], [lo, hi]], dynamics module, controller or None)."""
     if system == "cubic":
         return [[-10.0, 10.0]] * 2, Cubic(), None
     if system == "akp":
         return [[-10.0, 10.0]] * 2, AKP(), None
-    if system in ("ip_nn", "ip_lqr"):
+    if system == "vdp":
+        # the box must lie inside the region of attraction (±1.2 does not)
+        return [[-bound, bound]] * 2, ReversedVanDerPol(), None
+    if system == "ip_nn":
         # same 0.9 * [pi/2, 3] box the paper's IP-NN networks were trained on
         dom = [[-0.9 * math.pi / 2, 0.9 * math.pi / 2], [-2.7, 2.7]]
-        ctrl = ControlNet(6) if system == "ip_nn" else LinearController(LQR_K)
-        return dom, InvertedPendulum(), ctrl
+        return dom, InvertedPendulum(), ControlNet(6)
     raise ValueError(f"unknown system {system!r}")
 
 
 def make_config(
-    system: str = "cubic", v: str = "quad", hole: float = 1e-6
+    system: str = "cubic",
+    v: str = "quad",
+    hole: float = 1e-6,
+    layers: int = 2,
+    hidden: int = 8,
+    bound: float = 0.8,
 ) -> ProblemConfig:
-    dom, dyn, ctrl = _system(system)
+    dom, dyn, ctrl = _system(system, bound)
     half = [d[1] for d in dom]
     torch.manual_seed(0)
     if v == "quad":
@@ -165,7 +166,7 @@ def make_config(
     elif v == "badquad":
         lyap, neurons = corrupt(QuadraticGrid(half), half), [8]
     elif v == "net":
-        lyap, neurons = None, [8, 8]
+        lyap, neurons = None, [hidden] * layers
     else:
         raise ValueError(f"unknown v {v!r}")
     return ProblemConfig(
