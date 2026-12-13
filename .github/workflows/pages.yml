@@ -1,0 +1,44 @@
+# Deploy the static explorer to GitHub Pages.  The data in data/ is
+# precomputed locally with tools/build_data.py (Hyperlyve is private, so it
+# never runs here); this workflow only checks the JS model against the stored
+# torch values and publishes index.html, assets/ and data/.
+name: Deploy Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JS model against precomputed torch values
+        run: node tools/check_js.mjs
+      - name: Assemble site
+        run: |
+          mkdir _site
+          cp -r index.html assets data _site/
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
